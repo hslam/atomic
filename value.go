@@ -21,8 +21,8 @@ type EqualFunc func(old, load interface{}) (equal bool)
 // value and returns a *Value. Pass that pointer around.
 type Value struct {
 	v         atomic.Value
-	EqualFunc EqualFunc
-	AddFunc   AddFunc
+	equalFunc EqualFunc
+	addFunc   AddFunc
 }
 
 // ifaceWords is interface{} internal representation.
@@ -31,9 +31,11 @@ type ifaceWords struct {
 	data unsafe.Pointer
 }
 
-// NewValue returns a new Value.
+// NewValue returns a *Value holding val, which must not be nil.
+// CompareAndSwap panics if equalFunc is nil.
+// Add panics if addFunc is nil.
 func NewValue(val interface{}, equalFunc EqualFunc, addFunc AddFunc) *Value {
-	addr := &Value{EqualFunc: equalFunc, AddFunc: addFunc}
+	addr := &Value{equalFunc: equalFunc, addFunc: addFunc}
 	addr.Store(val)
 	return addr
 }
@@ -50,11 +52,11 @@ func (v *Value) Swap(new interface{}) (old interface{}) {
 
 // CompareAndSwap executes the compare-and-swap operation for an interface{} value.
 func (v *Value) CompareAndSwap(old, new interface{}) (swapped bool) {
-	if v.EqualFunc == nil {
+	if v.equalFunc == nil {
 		panic("EqualFunc is nil")
 	}
 	load := v.Load()
-	if !v.EqualFunc(old, load) {
+	if !v.equalFunc(old, load) {
 		return false
 	}
 	return v.compareAndSwap(load, new)
@@ -98,12 +100,12 @@ func (v *Value) compareAndSwap(old, new interface{}) (swapped bool) {
 
 // Add atomically adds delta to *addr and returns the new value.
 func (v *Value) Add(delta interface{}) (new interface{}) {
-	if v.AddFunc == nil {
+	if v.addFunc == nil {
 		panic("AddFunc is nil")
 	}
 	for {
 		old := v.Load()
-		new = v.AddFunc(old, delta)
+		new = v.addFunc(old, delta)
 		if v.compareAndSwap(old, new) {
 			return
 		}

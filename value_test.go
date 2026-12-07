@@ -65,7 +65,7 @@ func TestAddValue(t *testing.T) {
 		}()
 		addr.Add("")
 	}()
-	addr.AddFunc = addFunc
+	addr.addFunc = addFunc
 	var wg sync.WaitGroup
 	for i := 0; i < 16382; i++ {
 		wg.Add(1)
@@ -81,7 +81,7 @@ func testCompareAndSwapValue(t *testing.T) {
 	var equalFunc EqualFunc = func(old, load interface{}) (equal bool) {
 		return old == load
 	}
-	addr := &Value{EqualFunc: equalFunc}
+	addr := &Value{equalFunc: equalFunc}
 	var wg sync.WaitGroup
 	for i := 0; i < 64; i++ {
 		wg.Add(1)
@@ -109,7 +109,7 @@ func TestCompareAndSwapValue(t *testing.T) {
 	var equalFunc EqualFunc = func(old, load interface{}) (equal bool) {
 		return old == load
 	}
-	addr.EqualFunc = equalFunc
+	addr.equalFunc = equalFunc
 	func() {
 		defer func() {
 			if err := recover(); err == nil {
