@@ -65,6 +65,56 @@ func TestAddBytes(t *testing.T) {
 	wg.Wait()
 }
 
+func TestAddBytesWithSharedBackingArray(t *testing.T) {
+	shared := make([]byte, 1, 2)
+	shared[0] = 'a'
+	first := NewBytes(shared)
+	second := NewBytes(shared)
+
+	first.Add([]byte{'b'})
+	second.Add([]byte{'c'})
+
+	if got := string(first.Load()); got != "ab" {
+		t.Errorf("first.Load() = %q, want %q", got, "ab")
+	}
+	if got := string(second.Load()); got != "ac" {
+		t.Errorf("second.Load() = %q, want %q", got, "ac")
+	}
+}
+
+func TestAddBytesConcurrentContent(t *testing.T) {
+	const workers, adds = 8, 2000
+	addr := NewBytes(nil)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func(b byte) {
+			defer wg.Done()
+			<-start
+			for j := 0; j < adds; j++ {
+				addr.Add([]byte{b})
+			}
+		}(byte(i))
+	}
+	close(start)
+	wg.Wait()
+
+	got := addr.Load()
+	if len(got) != workers*adds {
+		t.Fatalf("got %d bytes, want %d", len(got), workers*adds)
+	}
+	var counts [256]int
+	for _, b := range got {
+		counts[b]++
+	}
+	for i := 0; i < workers; i++ {
+		if counts[i] != adds {
+			t.Errorf("byte %d occurred %d times, want %d", i, counts[i], adds)
+		}
+	}
+}
+
 func TestCompareAndSwapBytes(t *testing.T) {
 	addr := NewBytes(nil)
 	var wg sync.WaitGroup

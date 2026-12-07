@@ -50,7 +50,14 @@ func (addr *Bytes) CompareAndSwap(old, new []byte) (swapped bool) {
 func (addr *Bytes) Add(delta []byte) (new []byte) {
 	for {
 		old := addr.v.Load()
-		new = append(old.([]byte), delta...)
+		current := old.([]byte)
+		new = current
+		if len(delta) > 0 {
+			// Concurrent Add calls must not write into the same backing array.
+			new = make([]byte, len(current)+len(delta))
+			copy(new, current)
+			copy(new[len(current):], delta)
+		}
 		if addr.v.compareAndSwap(old, new) {
 			return
 		}
