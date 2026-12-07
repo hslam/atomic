@@ -15,7 +15,17 @@ func bytesEqual(a, b []byte) bool {
 	return *(*string)(unsafe.Pointer(&a)) == *(*string)(unsafe.Pointer(&b))
 }
 
-// Bytes represents an []byte.
+// Bytes atomically stores a byte slice.
+//
+// NewBytes, Store, and Swap keep the slice you pass in without copying it.
+// CompareAndSwap does the same when it succeeds. If you plan to modify
+// the original slice afterward, pass a copy instead.
+//
+// Load returns the stored slice. Add returns the slice it just stored.
+// Swap returns the slice it replaced.
+//
+// Do not modify the returned slice. Other callers may still be reading
+// the same bytes. If you need to change them, make a copy first.
 type Bytes struct {
 	v Value
 }
