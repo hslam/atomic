@@ -26,7 +26,9 @@ func (addr *Float64) Swap(new float64) (old float64) {
 	return *(*float64)(unsafe.Pointer(&v))
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an float64 value.
+// CompareAndSwap atomically stores new if the current value is old, and
+// reports whether it did. The values are compared by their exact bits, not
+// with ==.
 func (addr *Float64) CompareAndSwap(old, new float64) (swapped bool) {
 	return atomic.CompareAndSwapUint64(&addr.v, *(*uint64)(unsafe.Pointer(&old)), *(*uint64)(unsafe.Pointer(&new)))
 }

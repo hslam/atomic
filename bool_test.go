@@ -39,6 +39,16 @@ func TestBool(t *testing.T) {
 	}
 }
 
+func TestBoolAddLogicalAND(t *testing.T) {
+	addr := NewBool(true)
+	if got := addr.Add(false); got || addr.Load() {
+		t.Fatal("adding false to true should return and store false")
+	}
+	if got := addr.Add(true); got || addr.Load() {
+		t.Fatal("adding true to false should return and store false")
+	}
+}
+
 func TestAddBool(t *testing.T) {
 	addr := NewBool(false)
 	var wg sync.WaitGroup

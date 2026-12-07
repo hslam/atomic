@@ -30,7 +30,10 @@ func (addr *Bool) CompareAndSwap(old, new bool) (swapped bool) {
 	return atomic.CompareAndSwapUint32(&addr.v, boolToUint32(old), boolToUint32(new))
 }
 
-// Add atomically adds delta to *addr and returns the new value.
+// Add atomically sets the stored value to the logical AND of the stored
+// value and delta, and returns the result. Despite its name, it does not
+// count or toggle: Add(false) always makes the value false, and Add(true)
+// leaves it unchanged.
 func (addr *Bool) Add(delta bool) (new bool) {
 	for {
 		old := addr.Load()

@@ -4,6 +4,7 @@
 package atomic
 
 import (
+	"math"
 	"sync"
 	"testing"
 )
@@ -35,6 +36,26 @@ func TestFloat64(t *testing.T) {
 	}
 	if addr.CompareAndSwap(old, new) {
 		t.Error(addr.Load())
+	}
+}
+
+func TestFloat64CompareAndSwapBits(t *testing.T) {
+	negativeZero := math.Float64frombits(0x8000000000000000)
+	nan := math.Float64frombits(0x7ff8000000000001)
+	otherNaN := math.Float64frombits(0x7ff8000000000002)
+	addr := NewFloat64(negativeZero)
+
+	if addr.CompareAndSwap(0, 1) {
+		t.Fatal("positive zero matched negative zero")
+	}
+	if !addr.CompareAndSwap(negativeZero, nan) {
+		t.Fatal("negative zero did not match itself")
+	}
+	if addr.CompareAndSwap(otherNaN, 1) {
+		t.Fatal("NaNs with different bits matched")
+	}
+	if !addr.CompareAndSwap(nan, 1) {
+		t.Fatal("NaNs with identical bits did not match")
 	}
 }
 
