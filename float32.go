@@ -8,7 +8,7 @@ import (
 	"unsafe"
 )
 
-// Float32 represents an float32.
+// Float32 represents a float32.
 type Float32 struct {
 	v uint32
 }

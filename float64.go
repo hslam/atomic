@@ -8,7 +8,7 @@ import (
 	"unsafe"
 )
 
-// Float64 represents an float64.
+// Float64 represents a float64.
 type Float64 struct {
 	v uint64
 }

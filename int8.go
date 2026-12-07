@@ -25,7 +25,7 @@ func (addr *Int8) Swap(new int8) (old int8) {
 	return int8(v)
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an int16 value.
+// CompareAndSwap executes the compare-and-swap operation for an int8 value.
 func (addr *Int8) CompareAndSwap(old, new int8) (swapped bool) {
 	return atomic.CompareAndSwapUint32(&addr.v, uint32(old), uint32(new))
 }

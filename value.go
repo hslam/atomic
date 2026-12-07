@@ -8,17 +8,17 @@ import (
 	"unsafe"
 )
 
-// AddFunc is a add function.
+// AddFunc is an addition function.
 type AddFunc func(old, delta interface{}) (new interface{})
 
-// EqualFunc is a equal function.
+// EqualFunc is an equality function.
 type EqualFunc func(old, load interface{}) (equal bool)
 
 // Value provides an atomic load and store of a consistently typed value.
 // The zero value for a Value returns nil from Load.
-// Once Store has been called, a Value must not be copied.
 //
-// A Value must not be copied after first use.
+// A Value must not be copied after first use. NewValue stores the initial
+// value and returns a *Value. Pass that pointer around.
 type Value struct {
 	v         atomic.Value
 	EqualFunc EqualFunc

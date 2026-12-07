@@ -3,7 +3,7 @@
 
 package atomic
 
-// String represents an string.
+// String represents a string.
 type String struct {
 	v Value
 }
@@ -25,7 +25,7 @@ func (addr *String) Swap(new string) (old string) {
 	}
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an string value.
+// CompareAndSwap executes the compare-and-swap operation for a string value.
 func (addr *String) CompareAndSwap(old, new string) (swapped bool) {
 	load := addr.v.Load()
 	if old != load {

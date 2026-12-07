@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 )
 
-// Uint64 represents an uint64.
+// Uint64 represents a uint64.
 type Uint64 struct {
 	v uint64
 }
@@ -24,7 +24,7 @@ func (addr *Uint64) Swap(new uint64) (old uint64) {
 	return atomic.SwapUint64(&addr.v, new)
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an uint64 value.
+// CompareAndSwap executes the compare-and-swap operation for a uint64 value.
 func (addr *Uint64) CompareAndSwap(old, new uint64) (swapped bool) {
 	return atomic.CompareAndSwapUint64(&addr.v, old, new)
 }

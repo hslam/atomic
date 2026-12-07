@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 )
 
-// Bool represents an bool.
+// Bool represents a bool.
 type Bool struct {
 	v uint32
 }
@@ -25,7 +25,7 @@ func (addr *Bool) Swap(new bool) (old bool) {
 	return uint32ToBool(v)
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an bool value.
+// CompareAndSwap executes the compare-and-swap operation for a bool value.
 func (addr *Bool) CompareAndSwap(old, new bool) (swapped bool) {
 	return atomic.CompareAndSwapUint32(&addr.v, boolToUint32(old), boolToUint32(new))
 }

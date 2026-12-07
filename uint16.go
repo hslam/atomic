@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 )
 
-// Uint16 represents an uint16.
+// Uint16 represents a uint16.
 type Uint16 struct {
 	v uint32
 }
@@ -25,7 +25,7 @@ func (addr *Uint16) Swap(new uint16) (old uint16) {
 	return uint16(v)
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an uint16 value.
+// CompareAndSwap executes the compare-and-swap operation for a uint16 value.
 func (addr *Uint16) CompareAndSwap(old, new uint16) (swapped bool) {
 	return atomic.CompareAndSwapUint32(&addr.v, uint32(old), uint32(new))
 }

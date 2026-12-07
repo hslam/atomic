@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 )
 
-// Uintptr represents an uintptr.
+// Uintptr represents a uintptr.
 type Uintptr struct {
 	v uintptr
 }
@@ -24,7 +24,7 @@ func (addr *Uintptr) Swap(new uintptr) (old uintptr) {
 	return atomic.SwapUintptr(&addr.v, new)
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an uintptr value.
+// CompareAndSwap executes the compare-and-swap operation for a uintptr value.
 func (addr *Uintptr) CompareAndSwap(old, new uintptr) (swapped bool) {
 	return atomic.CompareAndSwapUintptr(&addr.v, old, new)
 }

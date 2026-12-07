@@ -47,7 +47,7 @@ func (addr *Bytes) Swap(new []byte) (old []byte) {
 	}
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an []byte value.
+// CompareAndSwap executes the compare-and-swap operation for a byte slice.
 func (addr *Bytes) CompareAndSwap(old, new []byte) (swapped bool) {
 	load := addr.v.Load()
 	if !bytesEqual(old, load.([]byte)) {

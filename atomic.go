@@ -65,7 +65,7 @@ func CompareAndSwapUintptr(addr *uintptr, old, new uintptr) (swapped bool) {
 	return atomic.CompareAndSwapUintptr(addr, old, new)
 }
 
-// CompareAndSwapPointer executes the compare-and-swap operation for a unsafe.Pointer value.
+// CompareAndSwapPointer executes the compare-and-swap operation for an unsafe.Pointer value.
 func CompareAndSwapPointer(addr *unsafe.Pointer, old, new unsafe.Pointer) (swapped bool) {
 	return atomic.CompareAndSwapPointer(addr, old, new)
 }

@@ -24,7 +24,7 @@ func (addr *Int64) Swap(new int64) (old int64) {
 	return atomic.SwapInt64(&addr.v, new)
 }
 
-// CompareAndSwap executes the compare-and-swap operation for an int32 value.
+// CompareAndSwap executes the compare-and-swap operation for an int64 value.
 func (addr *Int64) CompareAndSwap(old, new int64) (swapped bool) {
 	return atomic.CompareAndSwapInt64(&addr.v, old, new)
 }
