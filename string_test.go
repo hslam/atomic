@@ -4,6 +4,7 @@
 package atomic
 
 import (
+	"strings"
 	"sync"
 	"testing"
 )
@@ -55,6 +56,36 @@ func TestAddString(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestAddStringConcurrentContent(t *testing.T) {
+	const markers = "abcdefgh"
+	const adds = 2000
+	addr := NewString("")
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(len(markers))
+	for _, marker := range markers {
+		go func(s string) {
+			defer wg.Done()
+			<-start
+			for i := 0; i < adds; i++ {
+				addr.Add(s)
+			}
+		}(string(marker))
+	}
+	close(start)
+	wg.Wait()
+
+	got := addr.Load()
+	if want := len(markers) * adds; len(got) != want {
+		t.Fatalf("got %d bytes, want %d", len(got), want)
+	}
+	for _, marker := range markers {
+		if n := strings.Count(got, string(marker)); n != adds {
+			t.Errorf("%q occurred %d times, want %d", marker, n, adds)
+		}
+	}
 }
 
 func TestCompareAndSwapString(t *testing.T) {
