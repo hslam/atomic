@@ -59,8 +59,9 @@ func TestAddValue(t *testing.T) {
 	addr := NewValue("", equalFunc, nil)
 	func() {
 		defer func() {
-			if err := recover(); err == nil {
-				t.Error("should panic")
+			const want = "github.com/hslam/atomic: AddFunc is nil"
+			if got := recover(); got != want {
+				t.Errorf("Add panic = %v, want %q", got, want)
 			}
 		}()
 		addr.Add("")
@@ -75,6 +76,31 @@ func TestAddValue(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestAddValueRetriesAfterStore(t *testing.T) {
+	firstResultReady := make(chan struct{})
+	storeDone := make(chan struct{})
+	addr := NewValue("a", nil, func(old, delta interface{}) interface{} {
+		result := old.(string) + delta.(string)
+		if old == "a" {
+			close(firstResultReady)
+			<-storeDone
+		}
+		return result
+	})
+	go func() {
+		<-firstResultReady
+		addr.Store("b")
+		close(storeDone)
+	}()
+
+	if got := addr.Add("x"); got != "bx" {
+		t.Errorf("Add(x) = %v, want bx", got)
+	}
+	if got := addr.Load(); got != "bx" {
+		t.Errorf("Load() = %v, want bx", got)
+	}
 }
 
 func testCompareAndSwapValue(t *testing.T) {
@@ -100,8 +126,9 @@ func TestCompareAndSwapValue(t *testing.T) {
 	addr := &Value{}
 	func() {
 		defer func() {
-			if err := recover(); err == nil {
-				t.Error("should panic")
+			const want = "github.com/hslam/atomic: EqualFunc is nil"
+			if got := recover(); got != want {
+				t.Errorf("CompareAndSwap panic = %v, want %q", got, want)
 			}
 		}()
 		addr.CompareAndSwap("", "")

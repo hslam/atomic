@@ -8,10 +8,10 @@ import (
 	"unsafe"
 )
 
-// AddFunc is an addition function.
+// AddFunc returns the new value to store, given old, the stored value, and delta, the argument passed to Value.Add.
 type AddFunc func(old, delta interface{}) (new interface{})
 
-// EqualFunc is an equality function.
+// EqualFunc reports whether the old argument passed to CompareAndSwap equals the stored value.
 type EqualFunc func(old, load interface{}) (equal bool)
 
 // Value provides an atomic load and store of a consistently typed value.
@@ -53,7 +53,7 @@ func (v *Value) Swap(new interface{}) (old interface{}) {
 // CompareAndSwap executes the compare-and-swap operation for an interface{} value.
 func (v *Value) CompareAndSwap(old, new interface{}) (swapped bool) {
 	if v.equalFunc == nil {
-		panic("EqualFunc is nil")
+		panic("github.com/hslam/atomic: EqualFunc is nil")
 	}
 	load := v.Load()
 	if !v.equalFunc(old, load) {
@@ -98,10 +98,13 @@ func (v *Value) compareAndSwap(old, new interface{}) (swapped bool) {
 	return atomic.CompareAndSwapPointer(&vp.data, op.data, np.data)
 }
 
-// Add atomically adds delta to *addr and returns the new value.
+// Add stores and returns addFunc(current, delta). If another goroutine
+// changes the value first, Add retries. So addFunc may run several times.
+// It must not modify its inputs or do anything that must happen only once.
+// addFunc must return a non-nil value of the stored type, or Add panics.
 func (v *Value) Add(delta interface{}) (new interface{}) {
 	if v.addFunc == nil {
-		panic("AddFunc is nil")
+		panic("github.com/hslam/atomic: AddFunc is nil")
 	}
 	for {
 		old := v.Load()
