@@ -62,8 +62,5 @@ func boolToUint32(val bool) uint32 {
 }
 
 func uint32ToBool(val uint32) bool {
-	if val > 0 {
-		return true
-	}
-	return false
+	return val > 0
 }
