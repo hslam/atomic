@@ -6,6 +6,7 @@ package atomic_test
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/hslam/atomic"
 )
@@ -50,4 +51,31 @@ func ExampleValue() {
 	// hello world
 	// true
 	// welcome
+}
+
+func ExampleTime() {
+	zone := time.FixedZone("UTC+2", 2*60*60)
+	scheduled := time.Date(2000, time.January, 1, 9, 0, 0, 0, zone)
+	deadline := atomic.NewTime(scheduled)
+
+	// The same instant in UTC also matches the stored time.
+	fmt.Println(deadline.CompareAndSwap(scheduled.UTC(), scheduled.Add(time.Hour)))
+	fmt.Println(deadline.Load().Format(time.RFC3339))
+	// Output:
+	// true
+	// 2000-01-01T10:00:00+02:00
+}
+
+func ExampleOffsetTime() {
+	start := time.Now()
+	deadline := atomic.NewOffsetTime(start)
+	deadline.Store(start.Add(15 * time.Minute))
+	fmt.Println(deadline.Load().Sub(start))
+	// Output: 15m0s
+}
+
+func ExampleDuration() {
+	remaining := atomic.NewDuration(2 * time.Second)
+	fmt.Println(remaining.Add(-250 * time.Millisecond))
+	// Output: 1.75s
 }
