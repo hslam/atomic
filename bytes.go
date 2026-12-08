@@ -3,17 +3,13 @@
 
 package atomic
 
-import (
-	"sync/atomic"
-	"unsafe"
-)
+import "sync/atomic"
 
 // bytesEqual reports whether a and b
 // are the same length and contain the same bytes.
 // A nil argument is equivalent to an empty slice.
 func bytesEqual(a, b []byte) bool {
-	// Neither cmd/compile nor gccgo allocates for these string conversions.
-	return *(*string)(unsafe.Pointer(&a)) == *(*string)(unsafe.Pointer(&b))
+	return stringView(a) == stringView(b)
 }
 
 // Bytes atomically stores a byte slice.
@@ -90,6 +86,10 @@ func (addr *Bytes) Swap(new []byte) (old []byte) {
 // CompareAndSwap executes the compare-and-swap operation for a byte slice.
 func (addr *Bytes) CompareAndSwap(old, new []byte) (swapped bool) {
 	load := addr.v.Load().(*bytesState)
+	return addr.swapIfEqual(load, old, new)
+}
+
+func (addr *Bytes) swapIfEqual(load *bytesState, old, new []byte) bool {
 	if !bytesEqual(old, load.data) {
 		return false
 	}

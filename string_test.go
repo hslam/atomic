@@ -43,6 +43,64 @@ func TestString(t *testing.T) {
 	if addr.Load() != "" {
 		t.Error(addr.Load())
 	}
+	if addr.CompareAndSwap("", "new") {
+		t.Error("CompareAndSwap succeeded before the first store")
+	}
+	addr.Store("")
+	if !addr.CompareAndSwap("", "new") {
+		t.Error("CompareAndSwap failed after storing an empty string")
+	}
+}
+
+func TestAddStringAfterStoringLiteral(t *testing.T) {
+	addr := NewString("")
+	addr.Store("tea")
+	before := addr.Load()
+	if got := addr.Add("cup"); got != "teacup" {
+		t.Fatalf("Add returned %q, want teacup", got)
+	}
+	if got := addr.Load(); got != "teacup" {
+		t.Errorf("Load returned %q, want teacup", got)
+	}
+	if before != "tea" {
+		t.Errorf("earlier Load changed to %q, want tea", before)
+	}
+}
+
+func TestAddStringAfterReplacingWithPrefix(t *testing.T) {
+	const full = "a\x00\xffbc"
+	for _, method := range []string{"Store", "Swap", "CompareAndSwap"} {
+		t.Run(method, func(t *testing.T) {
+			addr := NewString("")
+			addr.Add(full[:2])
+			added := addr.Add(full[2:])
+			loaded := addr.Load()
+			if added != full || loaded != full {
+				t.Fatalf("Add returned %q and Load returned %q, want %q", added, loaded, full)
+			}
+			prefix := added[:2]
+			var swapped string
+			switch method {
+			case "Store":
+				addr.Store(prefix)
+			case "Swap":
+				swapped = addr.Swap(prefix)
+			case "CompareAndSwap":
+				if !addr.CompareAndSwap(full, prefix) {
+					t.Fatal("CompareAndSwap failed to store the prefix")
+				}
+			}
+			if got := addr.Add("x"); got != "a\x00x" {
+				t.Errorf("Add returned %q, want %q", got, "a\x00x")
+			}
+			if added != full || loaded != full {
+				t.Errorf("earlier Add and Load results are %q and %q, want %q", added, loaded, full)
+			}
+			if method == "Swap" && swapped != full {
+				t.Errorf("earlier Swap result is %q, want %q", swapped, full)
+			}
+		})
+	}
 }
 
 func TestAddString(t *testing.T) {
@@ -132,6 +190,20 @@ func BenchmarkAddString(b *testing.B) {
 	addr := NewString("")
 	for i := 0; i < b.N; i++ {
 		addr.Add("")
+	}
+}
+
+var benchmarkStringResult string
+
+// Each iteration creates an empty String and appends 512 chunks of 32 bytes.
+func BenchmarkAddString512x32B(b *testing.B) {
+	const delta = "0123456789abcdef0123456789abcdef"
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		addr := NewString("")
+		for j := 0; j < 512; j++ {
+			benchmarkStringResult = addr.Add(delta)
+		}
 	}
 }
 
