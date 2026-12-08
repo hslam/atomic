@@ -113,8 +113,9 @@ func (addr *Bytes) swapIfEqual(load *bytesState, old, new []byte) bool {
 
 // Add appends delta to the stored bytes and returns the new value.
 // Slices returned earlier are never changed. Each non-empty Add allocates a
-// small internal record, and it also allocates a new buffer when the current
-// one is full or another goroutine is appending at the same time.
+// small internal record. Add may also copy the whole value when the buffer
+// has too little room for delta or several goroutines append at the same
+// time. This can be costly for large values.
 func (addr *Bytes) Add(delta []byte) (new []byte) {
 	for {
 		old := addr.loadState()

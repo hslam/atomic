@@ -28,6 +28,8 @@ func (addr *String) CompareAndSwap(old, new string) (swapped bool) {
 }
 
 // Add atomically adds delta to *addr and returns the new value.
+// Add may copy the whole string when several goroutines append at the same
+// time, so it can be costly for large strings.
 func (addr *String) Add(delta string) (new string) {
 	data := readOnlyBytes(delta)
 	// Appending to an empty string can use delta itself without copying it.

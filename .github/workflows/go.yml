@@ -1,43 +1,65 @@
 name: build
 
-on: [push,pull_request]
+on:
+  push:
+    branches: [master]
+    tags: ['**']
+  pull_request:
 
 jobs:
 
   build:
-    name: Build
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+        - name: Build
+          go: stable
+        - name: Build (Go 1.15)
+          go: '1.15.x'
     permissions:
       contents: read
     steps:
 
     - name: Check out code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
-    - name: Set up Go 1.x
+    - name: Set up Go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
-        go-version: '^1.15'
+        go-version: ${{ matrix.go }}
 
     - name: Build
       run: go build -v ./...
 
     - name: Test
+      if: matrix.go != 'stable'
+      run: go test -v ./...
+
+    - name: Test with race detector and coverage
+      if: matrix.go == 'stable'
       run: go test -race -v -covermode=atomic -coverprofile=coverage.txt ./...
 
     - name: Bench
-      run: go test -v -run="none" -bench=.
+      if: matrix.go == 'stable'
+      run: go test -run='^$' -bench=. -benchtime=100x ./...
 
     - name: Save coverage report
+      if: matrix.go == 'stable'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: coverage
         path: coverage.txt
         if-no-files-found: error
+        retention-days: 1
 
   codecov:
     name: Upload coverage
     needs: build
+    if: github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -45,6 +67,8 @@ jobs:
     steps:
     - name: Check out code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Download coverage report
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -56,4 +80,5 @@ jobs:
       with:
         files: ./coverage.txt
         disable_search: true
+        fail_ci_if_error: true
         use_oidc: true
