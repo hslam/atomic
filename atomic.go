@@ -3,6 +3,12 @@
 
 // Package atomic provides low-level atomic memory primitives
 // useful for implementing synchronization algorithms.
+//
+// Use the matching New function to create an instance of an atomic type
+// such as Int64 or String, even when the initial value is zero. Share the
+// returned pointer. Do not copy the value after creating it.
+// The constructors also provide the alignment that 64-bit atomic operations
+// need on 32-bit platforms.
 package atomic
 
 import (

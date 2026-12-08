@@ -8,6 +8,8 @@ import (
 )
 
 // Uint64 represents a uint64.
+// Use NewUint64 to create one. On 32-bit platforms, a Uint64 stored by
+// value in another struct may lack the required 8-byte alignment.
 type Uint64 struct {
 	v uint64
 }

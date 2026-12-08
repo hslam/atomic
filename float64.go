@@ -9,6 +9,8 @@ import (
 )
 
 // Float64 represents a float64.
+// Use NewFloat64 to create one. On 32-bit platforms, a Float64 stored by
+// value in another struct may lack the required 8-byte alignment.
 type Float64 struct {
 	v uint64
 }

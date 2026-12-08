@@ -36,6 +36,9 @@ go get github.com/hslam/atomic
 import "github.com/hslam/atomic"
 ```
 ### Usage
+
+Create each instance of an atomic type with its `New` function (for example `atomic.NewInt64(0)`) and share the returned pointer. Do not copy a value after creating it.
+
 #### Example
 ```go
 package main

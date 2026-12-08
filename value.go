@@ -99,8 +99,7 @@ func (v *Value) Add(delta interface{}) (new interface{}) {
 	}
 }
 
-// Load returns the value set by the most recent Store.
-// It returns nil if there has been no call to Store for this Value.
+// Load returns the currently stored value.
 func (v *Value) Load() (x interface{}) {
 	return v.v.Load()
 }
