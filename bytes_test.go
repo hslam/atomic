@@ -5,7 +5,9 @@ package atomic
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestBytesEqual(t *testing.T) {
@@ -52,6 +54,32 @@ func TestBytes(t *testing.T) {
 	}
 }
 
+func TestBytesNilAndEmpty(t *testing.T) {
+	empty := []byte{}
+	addr := NewBytes(empty)
+	if got := addr.Load(); got == nil || len(got) != 0 {
+		t.Fatalf("NewBytes(empty).Load() = %#v, want []byte{}", got)
+	}
+	if got := NewBytes(nil).Load(); got != nil {
+		t.Fatalf("NewBytes(nil).Load() = %#v, want nil", got)
+	}
+
+	addr.Store(nil)
+	if got := addr.Load(); got != nil {
+		t.Fatalf("Load() after Store(nil) = %#v, want nil", got)
+	}
+	addr.Store(empty)
+	if got := addr.Swap(nil); got == nil || len(got) != 0 {
+		t.Fatalf("Swap(nil) after Store(empty) = %#v, want []byte{}", got)
+	}
+	if got := addr.Swap(empty); got != nil {
+		t.Fatalf("Swap(empty) after Swap(nil) = %#v, want nil", got)
+	}
+	if got := addr.Load(); got == nil || len(got) != 0 {
+		t.Fatalf("Load() after Swap(empty) = %#v, want []byte{}", got)
+	}
+}
+
 func TestAddBytes(t *testing.T) {
 	addr := NewBytes(nil)
 	var wg sync.WaitGroup
@@ -79,6 +107,103 @@ func TestAddBytesWithSharedBackingArray(t *testing.T) {
 	}
 	if got := string(second.Load()); got != "ac" {
 		t.Errorf("second.Load() = %q, want %q", got, "ac")
+	}
+}
+
+func TestBytesAddAndSwapReturnCapacity(t *testing.T) {
+	addr := NewBytes(nil)
+	addr.v.Store(&bytesState{data: make([]byte, 2, 8), owned: true})
+
+	added := addr.Add([]byte{'c'})
+	if len(added) != 3 || cap(added) != 3 {
+		t.Errorf("Add returned len %d, cap %d, want 3 for both", len(added), cap(added))
+	}
+	old := addr.Swap(nil)
+	if len(old) != 3 || cap(old) != 3 {
+		t.Errorf("Swap returned len %d, cap %d, want 3 for both", len(old), cap(old))
+	}
+}
+
+func TestAddBytesWhileTailIsClaimed(t *testing.T) {
+	addr := NewBytes(nil)
+	data := make([]byte, 2, 8)
+	copy(data, "ab")
+	old := &bytesState{data: data, owned: true}
+	addr.v.Store(old)
+	snapshot := addr.Load()
+	if cap(snapshot) != len(snapshot) {
+		t.Fatalf("Load exposed spare capacity: len %d, cap %d", len(snapshot), cap(snapshot))
+	}
+
+	// Pause a writer after it has claimed the tail, before it publishes the result.
+	pending := old.extend([]byte("x"))
+	if &pending.data[0] != &data[0] {
+		t.Fatal("the first writer did not reuse the private tail")
+	}
+	done := make(chan []byte, 1)
+	go func() {
+		addr.Add(nil)
+		done <- addr.Add([]byte("c"))
+	}()
+	timeout := time.NewTimer(5 * time.Second)
+	defer timeout.Stop()
+	var added []byte
+	select {
+	case added = <-done:
+	case <-timeout.C:
+		atomic.StoreUint32(&old.claimed, 0)
+		t.Fatal("Add waited for the writer that claimed the tail")
+	}
+
+	// The paused writer can still write into its own unpublished tail.
+	pending.data[2] = 'y'
+	if addr.v.compareAndSwap(old, pending) {
+		t.Fatal("the paused writer replaced a newer result")
+	}
+	if got := string(added); got != "abc" {
+		t.Errorf("Add returned %q, want abc", got)
+	}
+	if got := string(addr.Load()); got != "abc" {
+		t.Errorf("stored value = %q, want abc", got)
+	}
+	if got := string(snapshot); got != "ab" {
+		t.Errorf("earlier Load = %q, want ab", got)
+	}
+}
+
+func TestAddBytesAfterReplacingWithPrefix(t *testing.T) {
+	for _, method := range []string{"Store", "Swap", "CompareAndSwap"} {
+		t.Run(method, func(t *testing.T) {
+			addr := NewBytes(nil)
+			full := addr.Add([]byte("abc"))
+			if cap(full) != len(full) {
+				t.Fatalf("Add exposed spare capacity: len %d, cap %d", len(full), cap(full))
+			}
+			prefix := full[:1]
+			switch method {
+			case "Store":
+				addr.Store(prefix)
+			case "Swap":
+				addr.Swap(prefix)
+			case "CompareAndSwap":
+				if !addr.CompareAndSwap(full, prefix) {
+					t.Fatal("CompareAndSwap failed to store the prefix")
+				}
+			}
+			loaded := addr.Load()
+			if len(loaded) != 1 || cap(loaded) != 1 {
+				t.Errorf("Load returned len %d, cap %d, want 1 for both", len(loaded), cap(loaded))
+			}
+			if got := string(append(loaded, 'x')); got != "ax" {
+				t.Errorf("appending to the loaded prefix gave %q, want ax", got)
+			}
+			if got := string(addr.Add([]byte("z"))); got != "az" {
+				t.Errorf("Add returned %q, want az", got)
+			}
+			if got := string(full); got != "abc" {
+				t.Errorf("earlier Add returned %q, want abc", got)
+			}
+		})
 	}
 }
 
@@ -159,6 +284,55 @@ func BenchmarkAddBytes(b *testing.B) {
 	addr := NewBytes(nil)
 	for i := 0; i < b.N; i++ {
 		addr.Add(nil)
+	}
+}
+
+func BenchmarkAddBytesNonEmpty(b *testing.B) {
+	for _, tc := range []struct {
+		name    string
+		initial int
+		delta   int
+	}{
+		{"16B+1B", 16, 1},
+		{"4KiB+32B", 4096, 32},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.StopTimer()
+			initial := make([]byte, tc.initial)
+			delta := make([]byte, tc.delta)
+			var batch [256]*Bytes
+			b.ReportAllocs()
+			b.ResetTimer()
+			for done := 0; done < b.N; {
+				n := b.N - done
+				if n > len(batch) {
+					n = len(batch)
+				}
+				// Every timed Add starts with the same slice length.
+				for i := range batch[:n] {
+					batch[i] = NewBytes(initial)
+				}
+				b.StartTimer()
+				for _, addr := range batch[:n] {
+					addr.Add(delta)
+				}
+				b.StopTimer()
+				done += n
+			}
+		})
+	}
+}
+
+// Each iteration appends 512 chunks of 32 bytes to one initially empty Bytes.
+func BenchmarkAddBytes512x32B(b *testing.B) {
+	delta := make([]byte, 32)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		addr := NewBytes(nil)
+		for j := 0; j < 512; j++ {
+			addr.Add(delta)
+		}
 	}
 }
 
