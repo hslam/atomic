@@ -38,13 +38,21 @@ func TestString(t *testing.T) {
 	if addr.CompareAndSwap(old, new) {
 		t.Error(addr.Load())
 	}
+}
 
-	addr = &String{}
-	if addr.Load() != "" {
-		t.Error(addr.Load())
+func TestCompareAndSwapEmptyString(t *testing.T) {
+	addr := NewString("")
+	if got := addr.Load(); got != "" {
+		t.Fatalf("Load returned %q, want an empty string", got)
 	}
-	if addr.CompareAndSwap("", "new") {
-		t.Error("CompareAndSwap succeeded before the first store")
+	if addr.CompareAndSwap("old", "new") {
+		t.Fatal("CompareAndSwap matched a non-empty string when the stored string was empty")
+	}
+	if !addr.CompareAndSwap("", "new") {
+		t.Fatal("CompareAndSwap failed to replace the empty string")
+	}
+	if got := addr.Load(); got != "new" {
+		t.Fatalf("Load after CompareAndSwap returned %q, want new", got)
 	}
 	addr.Store("")
 	if !addr.CompareAndSwap("", "new") {
@@ -64,6 +72,19 @@ func TestAddStringAfterStoringLiteral(t *testing.T) {
 	}
 	if before != "tea" {
 		t.Errorf("earlier Load changed to %q, want tea", before)
+	}
+}
+
+func TestAddStringAfterStoringEmptyPrefix(t *testing.T) {
+	const delta = "cup"
+	addr := NewString("tea")
+	s := addr.Load()
+	addr.Store(s[:0])
+	if got := addr.Add(delta); got != delta {
+		t.Errorf("Add returned %q, want %q", got, delta)
+	}
+	if got := addr.Load(); got != delta {
+		t.Errorf("Load returned %q, want %q", got, delta)
 	}
 }
 
@@ -215,8 +236,14 @@ func BenchmarkStoreString(b *testing.B) {
 }
 
 func BenchmarkLoadString(b *testing.B) {
-	addr := NewString("")
+	addr := NewString("atomic")
+	var sum int
+	b.ReportAllocs()
+	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		addr.Load()
+		sum += int(addr.Load()[0])
+	}
+	if sum != b.N*'a' {
+		b.Fatal("unexpected byte in loaded value")
 	}
 }

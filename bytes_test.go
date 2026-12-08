@@ -48,7 +48,7 @@ func TestBytes(t *testing.T) {
 		t.Error(addr.Load())
 	}
 
-	addr = &Bytes{}
+	addr = NewBytes(nil)
 	if addr.Load() != nil || !bytesEqual(addr.Load(), []byte{}) {
 		t.Error(addr.Load())
 	}
@@ -77,6 +77,42 @@ func TestBytesNilAndEmpty(t *testing.T) {
 	}
 	if got := addr.Load(); got == nil || len(got) != 0 {
 		t.Fatalf("Load() after Swap(empty) = %#v, want []byte{}", got)
+	}
+}
+
+func TestBytesZeroValue(t *testing.T) {
+	var addr Bytes
+	if got := addr.Load(); got != nil {
+		t.Fatalf("Load before the first Add returned %#v, want nil", got)
+	}
+	if got := addr.Add([]byte("ab")); string(got) != "ab" {
+		t.Fatalf("Add returned %q, want ab", got)
+	}
+	if got := addr.Load(); string(got) != "ab" {
+		t.Errorf("Load after Add returned %q, want ab", got)
+	}
+}
+
+func TestBytesWithNilInitialValue(t *testing.T) {
+	added := NewBytes(nil)
+	if got := added.Add(nil); got != nil {
+		t.Fatalf("Add(nil) returned %#v, want nil", got)
+	}
+	if got := added.Add([]byte("ab")); string(got) != "ab" || string(added.Load()) != "ab" {
+		t.Fatalf("Add returned %q, stored %q, want ab", got, added.Load())
+	}
+
+	swapped := NewBytes(nil)
+	if got := swapped.Swap([]byte("ab")); got != nil || string(swapped.Load()) != "ab" {
+		t.Fatalf("Swap returned %#v, stored %q, want nil and ab", got, swapped.Load())
+	}
+
+	compared := NewBytes(nil)
+	if compared.CompareAndSwap([]byte("ab"), nil) {
+		t.Fatal("CompareAndSwap matched a non-empty slice when the stored slice was nil")
+	}
+	if !compared.CompareAndSwap([]byte{}, []byte("ab")) || string(compared.Load()) != "ab" {
+		t.Fatalf("CompareAndSwap with an empty slice stored %q, want ab", compared.Load())
 	}
 }
 
@@ -112,7 +148,7 @@ func TestAddBytesWithSharedBackingArray(t *testing.T) {
 
 func TestBytesAddAndSwapReturnCapacity(t *testing.T) {
 	addr := NewBytes(nil)
-	addr.v.Store(&bytesState{data: make([]byte, 2, 8), owned: true})
+	addr.storeState(&bytesState{data: make([]byte, 2, 8), owned: true})
 
 	added := addr.Add([]byte{'c'})
 	if len(added) != 3 || cap(added) != 3 {
@@ -129,7 +165,7 @@ func TestAddBytesWhileTailIsClaimed(t *testing.T) {
 	data := make([]byte, 2, 8)
 	copy(data, "ab")
 	old := &bytesState{data: data, owned: true}
-	addr.v.Store(old)
+	addr.storeState(old)
 	snapshot := addr.Load()
 	if cap(snapshot) != len(snapshot) {
 		t.Fatalf("Load exposed spare capacity: len %d, cap %d", len(snapshot), cap(snapshot))
@@ -157,7 +193,7 @@ func TestAddBytesWhileTailIsClaimed(t *testing.T) {
 
 	// The paused writer can still write into its own unpublished tail.
 	pending.data[2] = 'y'
-	if addr.v.compareAndSwap(old, pending) {
+	if addr.compareAndSwapState(old, pending) {
 		t.Fatal("the paused writer replaced a newer result")
 	}
 	if got := string(added); got != "abc" {
@@ -344,8 +380,14 @@ func BenchmarkStoreBytes(b *testing.B) {
 }
 
 func BenchmarkLoadBytes(b *testing.B) {
-	addr := NewBytes(nil)
+	addr := NewBytes([]byte("atomic"))
+	var sum int
+	b.ReportAllocs()
+	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		addr.Load()
+		sum += int(addr.Load()[0])
+	}
+	if sum != b.N*'a' {
+		b.Fatal("unexpected byte in loaded value")
 	}
 }

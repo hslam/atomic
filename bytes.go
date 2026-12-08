@@ -3,7 +3,10 @@
 
 package atomic
 
-import "sync/atomic"
+import (
+	"sync/atomic"
+	"unsafe"
+)
 
 // bytesEqual reports whether a and b
 // are the same length and contain the same bytes.
@@ -12,7 +15,7 @@ func bytesEqual(a, b []byte) bool {
 	return stringView(a) == stringView(b)
 }
 
-// Bytes atomically stores a byte slice.
+// Bytes atomically stores a byte slice. Use NewBytes to create one.
 //
 // NewBytes, Store, and Swap keep the slice you pass in without copying it.
 // CompareAndSwap does the same when it succeeds. If you plan to modify
@@ -24,7 +27,7 @@ func bytesEqual(a, b []byte) bool {
 // Do not modify the returned slice. Other callers may still be reading
 // the same bytes. If you need to change them, make a copy first.
 type Bytes struct {
-	v Value
+	state unsafe.Pointer // *bytesState
 }
 
 // A bytesState describes one published slice. Its data is read-only up to len(data).
@@ -44,11 +47,17 @@ func borrowedBytes(data []byte) *bytesState {
 }
 
 func (s *bytesState) slice() []byte {
+	if s == nil {
+		return nil
+	}
 	// Limit capacity so append cannot overwrite bytes beyond the returned slice.
 	return s.data[:len(s.data):len(s.data)]
 }
 
 func (s *bytesState) extend(delta []byte) *bytesState {
+	if s == nil {
+		s = &nilBytesState
+	}
 	base := s.data
 	if !s.owned {
 		// Never append into storage supplied by the caller.
@@ -72,28 +81,34 @@ func NewBytes(val []byte) *Bytes {
 	return addr
 }
 
+func (addr *Bytes) loadState() *bytesState {
+	return (*bytesState)(atomic.LoadPointer(&addr.state))
+}
+
+func (addr *Bytes) storeState(s *bytesState) {
+	atomic.StorePointer(&addr.state, unsafe.Pointer(s))
+}
+
+func (addr *Bytes) compareAndSwapState(old, new *bytesState) bool {
+	return atomic.CompareAndSwapPointer(&addr.state, unsafe.Pointer(old), unsafe.Pointer(new))
+}
+
 // Swap atomically stores new into *addr and returns the previous *addr value.
 func (addr *Bytes) Swap(new []byte) (old []byte) {
-	next := borrowedBytes(new)
-	for {
-		load := addr.v.Load()
-		if addr.v.compareAndSwap(load, next) {
-			return load.(*bytesState).slice()
-		}
-	}
+	previous := atomic.SwapPointer(&addr.state, unsafe.Pointer(borrowedBytes(new)))
+	return (*bytesState)(previous).slice()
 }
 
 // CompareAndSwap executes the compare-and-swap operation for a byte slice.
 func (addr *Bytes) CompareAndSwap(old, new []byte) (swapped bool) {
-	load := addr.v.Load().(*bytesState)
-	return addr.swapIfEqual(load, old, new)
+	return addr.swapIfEqual(addr.loadState(), old, new)
 }
 
 func (addr *Bytes) swapIfEqual(load *bytesState, old, new []byte) bool {
-	if !bytesEqual(old, load.data) {
+	if !bytesEqual(old, load.slice()) {
 		return false
 	}
-	return addr.v.compareAndSwap(load, borrowedBytes(new))
+	return addr.compareAndSwapState(load, borrowedBytes(new))
 }
 
 // Add appends delta to the stored bytes and returns the new value.
@@ -102,12 +117,12 @@ func (addr *Bytes) swapIfEqual(load *bytesState, old, new []byte) bool {
 // one is full or another goroutine is appending at the same time.
 func (addr *Bytes) Add(delta []byte) (new []byte) {
 	for {
-		old := addr.v.Load().(*bytesState)
+		old := addr.loadState()
 		next := old
 		if len(delta) > 0 {
 			next = old.extend(delta)
 		}
-		if addr.v.compareAndSwap(old, next) {
+		if addr.compareAndSwapState(old, next) {
 			return next.slice()
 		}
 	}
@@ -115,14 +130,10 @@ func (addr *Bytes) Add(delta []byte) (new []byte) {
 
 // Load atomically loads *addr.
 func (addr *Bytes) Load() (val []byte) {
-	v := addr.v.Load()
-	if v == nil {
-		return nil
-	}
-	return v.(*bytesState).slice()
+	return addr.loadState().slice()
 }
 
 // Store atomically stores val into *addr.
 func (addr *Bytes) Store(val []byte) {
-	addr.v.Store(borrowedBytes(val))
+	addr.storeState(borrowedBytes(val))
 }

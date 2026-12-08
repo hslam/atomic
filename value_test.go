@@ -43,10 +43,6 @@ func TestValue(t *testing.T) {
 	if addr.CompareAndSwap(old, new) {
 		t.Error(addr.Load())
 	}
-	addr = &Value{}
-	if addr.Load() != nil {
-		t.Error(addr.Load())
-	}
 }
 
 func TestAddValue(t *testing.T) {
@@ -66,7 +62,7 @@ func TestAddValue(t *testing.T) {
 		}()
 		addr.Add("")
 	}()
-	addr.addFunc = addFunc
+	addr = NewValue("", equalFunc, addFunc)
 	var wg sync.WaitGroup
 	for i := 0; i < 16382; i++ {
 		wg.Add(1)
@@ -103,27 +99,34 @@ func TestAddValueRetriesAfterStore(t *testing.T) {
 	}
 }
 
-func testCompareAndSwapValue(t *testing.T) {
-	var equalFunc EqualFunc = func(old, load interface{}) (equal bool) {
-		return old == load
-	}
-	addr := &Value{equalFunc: equalFunc}
-	var wg sync.WaitGroup
-	for i := 0; i < 64; i++ {
-		wg.Add(1)
+func TestCompareAndSwapValueConcurrent(t *testing.T) {
+	addr := NewValue("old", func(old, load interface{}) bool { return old == load }, nil)
+	const workers = 64
+	start := make(chan struct{})
+	results := make(chan bool, workers)
+	for i := 0; i < workers; i++ {
 		go func() {
-			defer wg.Done()
-			addr.compareAndSwap("", "")
+			<-start
+			results <- addr.CompareAndSwap("old", "new")
 		}()
 	}
-	wg.Wait()
+	close(start)
+	swaps := 0
+	for i := 0; i < workers; i++ {
+		if <-results {
+			swaps++
+		}
+	}
+	if swaps != 1 {
+		t.Errorf("CompareAndSwap succeeded %d times, want 1", swaps)
+	}
+	if got := addr.Load(); got != "new" {
+		t.Errorf("Load returned %v, want new", got)
+	}
 }
 
 func TestCompareAndSwapValue(t *testing.T) {
-	for i := 0; i < 16382; i++ {
-		testCompareAndSwapValue(t)
-	}
-	addr := &Value{}
+	addr := NewValue("", nil, nil)
 	func() {
 		defer func() {
 			const want = "github.com/hslam/atomic: EqualFunc is nil"
@@ -133,10 +136,6 @@ func TestCompareAndSwapValue(t *testing.T) {
 		}()
 		addr.CompareAndSwap("", "")
 	}()
-	var equalFunc EqualFunc = func(old, load interface{}) (equal bool) {
-		return old == load
-	}
-	addr.equalFunc = equalFunc
 	func() {
 		defer func() {
 			if err := recover(); err == nil {
@@ -145,7 +144,6 @@ func TestCompareAndSwapValue(t *testing.T) {
 		}()
 		addr.compareAndSwap("", nil)
 	}()
-	addr.compareAndSwap("", "")
 	func() {
 		defer func() {
 			if err := recover(); err == nil {

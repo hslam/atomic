@@ -5,7 +5,7 @@ package atomic
 
 import "unsafe"
 
-// String represents a string.
+// String atomically stores a string. Use NewString to create one.
 type String struct {
 	bytes Bytes
 }
@@ -24,18 +24,14 @@ func (addr *String) Swap(new string) (old string) {
 
 // CompareAndSwap executes the compare-and-swap operation for a string value.
 func (addr *String) CompareAndSwap(old, new string) (swapped bool) {
-	load := addr.bytes.v.Load()
-	if load == nil {
-		return false
-	}
-	return addr.bytes.swapIfEqual(load.(*bytesState), readOnlyBytes(old), readOnlyBytes(new))
+	return addr.bytes.CompareAndSwap(readOnlyBytes(old), readOnlyBytes(new))
 }
 
 // Add atomically adds delta to *addr and returns the new value.
 func (addr *String) Add(delta string) (new string) {
 	data := readOnlyBytes(delta)
 	// Appending to an empty string can use delta itself without copying it.
-	if len(delta) > 0 && addr.bytes.CompareAndSwap(nil, data) {
+	if len(delta) > 0 && len(addr.bytes.Load()) == 0 && addr.bytes.CompareAndSwap(nil, data) {
 		return delta
 	}
 	return stringView(addr.bytes.Add(data))
