@@ -24,6 +24,9 @@ Package atomic provides low-level atomic memory primitives useful for implementi
 * String
 * Bytes
 * Value
+* Duration
+* Time
+* OffsetTime
 
 ## Get started
 
@@ -38,6 +41,8 @@ import "github.com/hslam/atomic"
 ### Usage
 
 Create each instance of an atomic type with its `New` function (for example `atomic.NewInt64(0)`) and share the returned pointer. Do not copy a value after creating it.
+
+Use `atomic.NewTime(t)` to store any `time.Time` exactly as supplied. Use `atomic.NewOffsetTime(start)` for allocation-free updates when your times fall between `start` and about 292 years after it. Values outside that range are clamped to the nearest endpoint.
 
 #### Example
 ```go
