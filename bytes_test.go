@@ -4,6 +4,7 @@
 package atomic
 
 import (
+	"bytes"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -287,6 +288,37 @@ func TestCompareAndSwapBytes(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestBytesCompareAndSwapSingleWinner(t *testing.T) {
+	const writers = 8
+	for round := 1; round <= 2000; round++ {
+		addr := NewBytes([]byte{0})
+		old := []byte{0}
+		start := make(chan struct{})
+		winners := make(chan []byte, writers)
+		var wg sync.WaitGroup
+		wg.Add(writers)
+		for i := 1; i <= writers; i++ {
+			go func(next []byte) {
+				defer wg.Done()
+				<-start
+				if addr.CompareAndSwap(old, next) {
+					winners <- next
+				}
+			}([]byte{byte(i)})
+		}
+		close(start)
+		wg.Wait()
+
+		if n := len(winners); n != 1 {
+			t.Fatalf("round %d: got %d successful swaps, want 1", round, n)
+		}
+		winner := <-winners
+		if got := addr.Load(); !bytes.Equal(got, winner) {
+			t.Fatalf("round %d: Load() = %v, winning CompareAndSwap wrote %v", round, got, winner)
+		}
+	}
 }
 
 func TestSwapBytes(t *testing.T) {
