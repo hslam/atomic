@@ -50,6 +50,10 @@ jobs:
       if: matrix.go != 'stable'
       run: go test -v ./...
 
+    - name: Test (linux/386)
+      if: matrix.go == 'stable'
+      run: CGO_ENABLED=0 GOARCH=386 go test -count=1 ./...
+
     - name: Test with race detector and coverage
       if: matrix.go == 'stable'
       run: go test -race -v -covermode=atomic -coverprofile=coverage.txt ./...
