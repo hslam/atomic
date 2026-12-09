@@ -21,33 +21,28 @@ func NewUint8(val uint8) *Uint8 {
 
 // Swap atomically stores new into *addr and returns the previous *addr value.
 func (addr *Uint8) Swap(new uint8) (old uint8) {
-	var v = atomic.SwapUint32(&addr.v, uint32(new))
-	return uint8(v)
+	v := atomic.SwapUint32(&addr.v, uint32(new)<<shift8)
+	return uint8(v >> shift8)
 }
 
 // CompareAndSwap executes the compare-and-swap operation for a uint8 value.
 func (addr *Uint8) CompareAndSwap(old, new uint8) (swapped bool) {
-	return atomic.CompareAndSwapUint32(&addr.v, uint32(old), uint32(new))
+	return atomic.CompareAndSwapUint32(&addr.v, uint32(old)<<shift8, uint32(new)<<shift8)
 }
 
 // Add atomically adds delta to *addr and returns the new value.
 func (addr *Uint8) Add(delta uint8) (new uint8) {
-	for {
-		old := addr.Load()
-		new = old + delta
-		if addr.CompareAndSwap(old, new) {
-			return
-		}
-	}
+	v := atomic.AddUint32(&addr.v, uint32(delta)<<shift8)
+	return uint8(v >> shift8)
 }
 
 // Load atomically loads *addr.
 func (addr *Uint8) Load() (val uint8) {
-	var v = atomic.LoadUint32(&addr.v)
-	return uint8(v)
+	v := atomic.LoadUint32(&addr.v)
+	return uint8(v >> shift8)
 }
 
 // Store atomically stores val into *addr.
 func (addr *Uint8) Store(val uint8) {
-	atomic.StoreUint32(&addr.v, uint32(val))
+	atomic.StoreUint32(&addr.v, uint32(val)<<shift8)
 }

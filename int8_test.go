@@ -39,16 +39,48 @@ func TestInt8(t *testing.T) {
 }
 
 func TestAddInt8(t *testing.T) {
-	addr := NewInt8(1)
+	const workers = 64
+	var addr Int8
 	var wg sync.WaitGroup
-	for i := 0; i < 8192; i++ {
-		wg.Add(1)
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
 		go func() {
 			defer wg.Done()
 			addr.Add(1)
 		}()
 	}
 	wg.Wait()
+	if got := addr.Load(); got != workers {
+		t.Errorf("Load after concurrent Add = %d, want %d", got, workers)
+	}
+}
+
+func TestAddInt8Wrap(t *testing.T) {
+	const min, max = -128, 127
+	addr := NewInt8(max)
+	if got := addr.Add(1); got != min {
+		t.Fatalf("Add(1) = %d, want %d", got, min)
+	}
+	if got := addr.Load(); got != min {
+		t.Fatalf("Load after wrap = %d, want %d", got, min)
+	}
+	if !addr.CompareAndSwap(min, min+1) {
+		t.Fatal("CompareAndSwap failed after wrap")
+	}
+	if got := addr.Add(-2); got != max {
+		t.Fatalf("Add(-2) = %d, want %d", got, max)
+	}
+	if got := addr.Swap(0); got != max {
+		t.Errorf("Swap(0) = %d, want %d", got, max)
+	}
+
+	addr.Store(100)
+	if got := addr.Add(100); got != -56 {
+		t.Fatalf("100 + 100 = %d, want -56", got)
+	}
+	if got := addr.Load(); got != -56 {
+		t.Errorf("Load after Add(100) = %d, want -56", got)
+	}
 }
 
 func TestCompareAndSwapInt8(t *testing.T) {
@@ -96,6 +128,16 @@ func BenchmarkAddInt8(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		addr.Add(1)
 	}
+}
+
+func BenchmarkAddInt8Parallel(b *testing.B) {
+	var value Int8
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			value.Add(1)
+		}
+	})
 }
 
 func BenchmarkStoreInt8(b *testing.B) {

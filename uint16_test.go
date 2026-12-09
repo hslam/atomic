@@ -39,16 +39,45 @@ func TestUint16(t *testing.T) {
 }
 
 func TestAddUint16(t *testing.T) {
-	addr := NewUint16(1)
+	const workers = 64
+	var addr Uint16
 	var wg sync.WaitGroup
-	for i := 0; i < 8192; i++ {
-		wg.Add(1)
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
 		go func() {
 			defer wg.Done()
 			addr.Add(1)
 		}()
 	}
 	wg.Wait()
+	if got := addr.Load(); got != workers {
+		t.Errorf("Load after concurrent Add = %d, want %d", got, workers)
+	}
+}
+
+func TestAddUint16Wrap(t *testing.T) {
+	const min, max = 0, 65535
+	addr := NewUint16(max)
+	if got := addr.Add(1); got != min {
+		t.Fatalf("Add(1) = %d, want %d", got, min)
+	}
+	if got := addr.Load(); got != min {
+		t.Fatalf("Load after wrap = %d, want %d", got, min)
+	}
+	if !addr.CompareAndSwap(min, max) {
+		t.Fatal("CompareAndSwap failed after wrap")
+	}
+	if got := addr.Swap(0); got != max {
+		t.Errorf("Swap(0) = %d, want %d", got, max)
+	}
+
+	addr.Store(50000)
+	if got := addr.Add(40000); got != 24464 {
+		t.Fatalf("50000 + 40000 = %d, want 24464", got)
+	}
+	if got := addr.Load(); got != 24464 {
+		t.Errorf("Load after Add(40000) = %d, want 24464", got)
+	}
 }
 
 func TestCompareAndSwapUint16(t *testing.T) {
@@ -96,6 +125,16 @@ func BenchmarkAddUint16(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		addr.Add(1)
 	}
+}
+
+func BenchmarkAddUint16Parallel(b *testing.B) {
+	var value Uint16
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			value.Add(1)
+		}
+	})
 }
 
 func BenchmarkStoreUint16(b *testing.B) {

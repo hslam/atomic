@@ -9,7 +9,7 @@ import (
 
 // Int16 represents an int16.
 type Int16 struct {
-	v uint32
+	v int32
 }
 
 // NewInt16 returns a new Int16.
@@ -21,33 +21,28 @@ func NewInt16(val int16) *Int16 {
 
 // Swap atomically stores new into *addr and returns the previous *addr value.
 func (addr *Int16) Swap(new int16) (old int16) {
-	var v = atomic.SwapUint32(&addr.v, uint32(new))
-	return int16(v)
+	v := atomic.SwapInt32(&addr.v, int32(new)<<shift16)
+	return int16(v >> shift16)
 }
 
 // CompareAndSwap executes the compare-and-swap operation for an int16 value.
 func (addr *Int16) CompareAndSwap(old, new int16) (swapped bool) {
-	return atomic.CompareAndSwapUint32(&addr.v, uint32(old), uint32(new))
+	return atomic.CompareAndSwapInt32(&addr.v, int32(old)<<shift16, int32(new)<<shift16)
 }
 
 // Add atomically adds delta to *addr and returns the new value.
 func (addr *Int16) Add(delta int16) (new int16) {
-	for {
-		old := addr.Load()
-		new = old + delta
-		if addr.CompareAndSwap(old, new) {
-			return
-		}
-	}
+	v := atomic.AddInt32(&addr.v, int32(delta)<<shift16)
+	return int16(v >> shift16)
 }
 
 // Load atomically loads *addr.
 func (addr *Int16) Load() (val int16) {
-	var v = atomic.LoadUint32(&addr.v)
-	return int16(v)
+	v := atomic.LoadInt32(&addr.v)
+	return int16(v >> shift16)
 }
 
 // Store atomically stores val into *addr.
 func (addr *Int16) Store(val int16) {
-	atomic.StoreUint32(&addr.v, uint32(val))
+	atomic.StoreInt32(&addr.v, int32(val)<<shift16)
 }
