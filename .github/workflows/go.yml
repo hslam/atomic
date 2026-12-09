@@ -35,6 +35,9 @@ jobs:
     - name: Build
       run: go build -v ./...
 
+    - name: Vet
+      run: go vet ./...
+
     - name: Staticcheck
       if: matrix.go == 'stable'
       run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
