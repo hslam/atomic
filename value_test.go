@@ -9,7 +9,9 @@ import (
 	"unsafe"
 )
 
-// Value.compareAndSwap reads both sync/atomic.Value and interface{} as ifaceWords.
+// TestValueLayout checks the layout assumptions behind Value.compareAndSwap:
+// sync/atomic.Value and interface{} are both two words, the type word comes
+// first, and the data word points at a boxed copy of non-pointer values.
 func TestValueLayout(t *testing.T) {
 	p := new(int)
 	addr := NewValue(p, nil, nil)
@@ -34,6 +36,10 @@ func TestValueLayout(t *testing.T) {
 	type point struct{ X, Y int }
 	for _, want := range []interface{}{"hello", point{X: 3, Y: 4}} {
 		addr := NewValue(want, nil, nil)
+		if got := *(*interface{})(unsafe.Pointer(&addr.v)); got != want {
+			t.Errorf("%T viewed directly as interface{} = %#v, want %#v", want, got, want)
+		}
+
 		stored := (*ifaceWords)(unsafe.Pointer(&addr.v))
 		var got interface{}
 		words := (*ifaceWords)(unsafe.Pointer(&got))
