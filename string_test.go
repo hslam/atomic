@@ -228,6 +228,40 @@ func BenchmarkAddString512x32B(b *testing.B) {
 	}
 }
 
+// Each iteration has eight goroutines append 64 chunks of 32 bytes to one String.
+// The goroutine count is fixed, so compare runs at the same -cpu setting and
+// the same number of available cores.
+func BenchmarkAddStringContended(b *testing.B) {
+	const delta = "0123456789abcdef0123456789abcdef"
+	for _, initial := range []struct {
+		name string
+		size int
+	}{{"empty", 0}, {"64KiB", 64 << 10}} {
+		initial := initial
+		b.Run(initial.name, func(b *testing.B) {
+			base := strings.Repeat("a", initial.size)
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				addr := NewString(base)
+				var wg sync.WaitGroup
+				wg.Add(8)
+				for g := 0; g < 8; g++ {
+					go func() {
+						defer wg.Done()
+						for j := 0; j < 64; j++ {
+							addr.Add(delta)
+						}
+					}()
+				}
+				wg.Wait()
+				if len(addr.Load()) != initial.size+8*64*len(delta) {
+					b.Fatal("lost bytes")
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkStoreString(b *testing.B) {
 	addr := NewString("")
 	for i := 0; i < b.N; i++ {

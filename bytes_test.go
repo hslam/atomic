@@ -404,6 +404,40 @@ func BenchmarkAddBytes512x32B(b *testing.B) {
 	}
 }
 
+// Each iteration has eight goroutines append 64 chunks of 32 bytes to one Bytes.
+// The goroutine count is fixed, so compare runs at the same -cpu setting and
+// the same number of available cores.
+func BenchmarkAddBytesContended(b *testing.B) {
+	for _, initial := range []struct {
+		name string
+		size int
+	}{{"empty", 0}, {"64KiB", 64 << 10}} {
+		initial := initial
+		b.Run(initial.name, func(b *testing.B) {
+			delta := make([]byte, 32)
+			base := make([]byte, initial.size)
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				addr := NewBytes(base[:initial.size:initial.size])
+				var wg sync.WaitGroup
+				wg.Add(8)
+				for g := 0; g < 8; g++ {
+					go func() {
+						defer wg.Done()
+						for j := 0; j < 64; j++ {
+							addr.Add(delta)
+						}
+					}()
+				}
+				wg.Wait()
+				if len(addr.Load()) != initial.size+8*64*len(delta) {
+					b.Fatal("lost bytes")
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkStoreBytes(b *testing.B) {
 	addr := NewBytes(nil)
 	for i := 0; i < b.N; i++ {
