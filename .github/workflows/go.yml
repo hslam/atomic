@@ -38,6 +38,10 @@ jobs:
     - name: Vet
       run: go vet ./...
 
+    - name: Vet (linux/386)
+      if: matrix.go == 'stable'
+      run: GOOS=linux GOARCH=386 go vet ./...
+
     - name: Staticcheck
       if: matrix.go == 'stable'
       run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...

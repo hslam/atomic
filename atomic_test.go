@@ -8,6 +8,16 @@ import (
 	"unsafe"
 )
 
+// Keep each 64-bit atomic field at offset zero so it shares the 8-byte
+// alignment of its heap-allocated struct on 32-bit systems.
+var (
+	_ = [1]int{}[unsafe.Offsetof(Int64{}.v)]
+	_ = [1]int{}[unsafe.Offsetof(Uint64{}.v)]
+	_ = [1]int{}[unsafe.Offsetof(Float64{}.v)]
+	_ = [1]int{}[unsafe.Offsetof(Duration{}.v)]
+	_ = [1]int{}[unsafe.Offsetof(OffsetTime{}.offset)]
+)
+
 func TestAtomicInt32(t *testing.T) {
 	var v int32
 	StoreInt32(&v, 1)
