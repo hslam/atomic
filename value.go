@@ -41,12 +41,23 @@ func NewValue(val interface{}, equalFunc EqualFunc, addFunc AddFunc) *Value {
 
 // Swap atomically stores new into *addr and returns the previous *addr value.
 func (v *Value) Swap(new interface{}) (old interface{}) {
-	for {
-		old = v.Load()
-		if v.compareAndSwap(old, new) {
-			return
-		}
+	old = v.Load()
+	if new == nil {
+		panic("github.com/hslam/atomic: new is nil")
 	}
+	if old == nil {
+		panic("github.com/hslam/atomic: old is nil")
+	}
+	op := (*ifaceWords)(unsafe.Pointer(&old))
+	np := (*ifaceWords)(unsafe.Pointer(&new))
+	if op.typ != np.typ {
+		panic("github.com/hslam/atomic: new is inconsistently typed value")
+	}
+	// After the first store the concrete type is fixed. Exchange only the data
+	// word and return it with the type from the initial load.
+	vp := (*ifaceWords)(unsafe.Pointer(&v.v))
+	op.data = atomic.SwapPointer(&vp.data, np.data)
+	return old
 }
 
 // CompareAndSwap executes the compare-and-swap operation for an interface{} value.

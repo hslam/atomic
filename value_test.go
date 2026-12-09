@@ -213,19 +213,75 @@ func TestCompareAndSwapValue(t *testing.T) {
 }
 
 func TestSwapValue(t *testing.T) {
-	var equalFunc EqualFunc = func(old, load interface{}) (equal bool) {
-		return old == load
+	var p *int
+	addr := NewValue(p, nil, nil)
+	next := new(int)
+	if got := addr.Swap(next); got != p {
+		t.Fatalf("Swap returned %v, want typed nil", got)
 	}
-	addr := NewValue("", equalFunc, nil)
+	if got := addr.Swap(p); got != next {
+		t.Fatalf("Swap returned %v, want %p", got, next)
+	}
+	if got := addr.Load(); got != p {
+		t.Fatalf("Load returned %v, want typed nil", got)
+	}
+}
+
+func TestSwapValueConcurrent(t *testing.T) {
+	const workers = 64
+	addr := NewValue(0, nil, nil)
+	start := make(chan struct{})
+	var values [workers + 1]int
 	var wg sync.WaitGroup
-	for i := 0; i < 16382; i++ {
-		wg.Add(1)
-		go func() {
+	wg.Add(workers)
+	for i := 1; i <= workers; i++ {
+		go func(i int) {
 			defer wg.Done()
-			addr.Swap("")
-		}()
+			<-start
+			values[i] = addr.Swap(i).(int)
+		}(i)
 	}
+	close(start)
 	wg.Wait()
+	values[0] = addr.Load().(int)
+
+	// The returned values and the final value account for every write once.
+	var seen [workers + 1]bool
+	for _, v := range values {
+		if v < 0 || v > workers || seen[v] {
+			t.Fatalf("unexpected or repeated value %d in %v", v, values)
+		}
+		seen[v] = true
+	}
+}
+
+func TestSwapValuePanic(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		old, new interface{}
+		want     string
+	}{
+		{"nil on zero Value", nil, nil, "github.com/hslam/atomic: new is nil"},
+		{"zero Value", nil, 1, "github.com/hslam/atomic: old is nil"},
+		{"nil on initialized Value", 1, nil, "github.com/hslam/atomic: new is nil"},
+		{"different type", 1, "new", "github.com/hslam/atomic: new is inconsistently typed value"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var addr Value
+			if tc.old != nil {
+				addr.Store(tc.old)
+			}
+			defer func() {
+				if got := recover(); got != tc.want {
+					t.Errorf("Swap panic = %v, want %q", got, tc.want)
+				}
+				if got := addr.Load(); got != tc.old {
+					t.Errorf("Load after Swap = %v, want %v", got, tc.old)
+				}
+			}()
+			addr.Swap(tc.new)
+		})
+	}
 }
 
 func BenchmarkSwapValue(b *testing.B) {
@@ -236,6 +292,18 @@ func BenchmarkSwapValue(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		addr.Swap("")
 	}
+}
+
+func BenchmarkSwapValueParallel(b *testing.B) {
+	addr := NewValue(new(int), nil, nil)
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		var values [2]int
+		for i := 0; pb.Next(); i++ {
+			addr.Swap(&values[i&1])
+		}
+	})
 }
 
 func BenchmarkCompareAndSwapValue(b *testing.B) {
