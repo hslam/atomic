@@ -64,17 +64,18 @@ func (addr *Time) CompareAndSwap(old, new time.Time) (swapped bool) {
 }
 
 // Add adds delta to the stored time and returns the new time.
-func (addr *Time) Add(delta time.Duration) (new time.Time) {
+func (addr *Time) Add(delta time.Duration) time.Time {
+	// A failed CAS leaves next private to this call, so retries can reuse it.
+	var next time.Time
 	for {
 		cur := (*time.Time)(atomic.LoadPointer(&addr.p))
 		var stored time.Time
 		if cur != nil {
 			stored = *cur
 		}
-		new = stored.Add(delta)
-		next := new
+		next = stored.Add(delta)
 		if atomic.CompareAndSwapPointer(&addr.p, unsafe.Pointer(cur), unsafe.Pointer(&next)) {
-			return new
+			return next
 		}
 	}
 }

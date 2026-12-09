@@ -105,3 +105,19 @@ func TestTimeConcurrentCompareAndSwap(t *testing.T) {
 		t.Fatalf("got %d successful swaps and %v, want one swap and %v", successes, addr.Load(), newTime)
 	}
 }
+
+func BenchmarkAddTimeParallel(b *testing.B) {
+	start := time.Unix(0, 0)
+	addr := NewTime(start)
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			addr.Add(time.Nanosecond)
+		}
+	})
+	b.StopTimer()
+	if got, want := addr.Load(), start.Add(time.Duration(b.N)*time.Nanosecond); got != want {
+		b.Fatalf("Load() after %d additions = %v, want %v", b.N, got, want)
+	}
+}
