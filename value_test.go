@@ -6,7 +6,43 @@ package atomic
 import (
 	"sync"
 	"testing"
+	"unsafe"
 )
+
+// Value.compareAndSwap reads both sync/atomic.Value and interface{} as ifaceWords.
+func TestValueLayout(t *testing.T) {
+	p := new(int)
+	addr := NewValue(p, nil, nil)
+	var sameType interface{} = (*int)(nil)
+	const twoWords = 2 * unsafe.Sizeof(p)
+	if got := unsafe.Sizeof(addr.v); got != twoWords {
+		t.Fatalf("sizeof(sync/atomic.Value) = %d bytes, want %d", got, twoWords)
+	}
+	if got := unsafe.Sizeof(sameType); got != twoWords {
+		t.Fatalf("sizeof(interface{}) = %d bytes, want %d", got, twoWords)
+	}
+
+	stored := (*ifaceWords)(unsafe.Pointer(&addr.v))
+	wantType := (*ifaceWords)(unsafe.Pointer(&sameType)).typ
+	if stored.typ == nil || stored.typ != wantType {
+		t.Fatalf("expected matching non-nil type pointers, got %p in sync/atomic.Value and %p in interface{}", stored.typ, wantType)
+	}
+	if stored.data != unsafe.Pointer(p) {
+		t.Fatalf("data pointer in sync/atomic.Value = %p, want %p", stored.data, p)
+	}
+
+	type point struct{ X, Y int }
+	for _, want := range []interface{}{"hello", point{X: 3, Y: 4}} {
+		addr := NewValue(want, nil, nil)
+		stored := (*ifaceWords)(unsafe.Pointer(&addr.v))
+		var got interface{}
+		words := (*ifaceWords)(unsafe.Pointer(&got))
+		words.typ, words.data = stored.typ, stored.data
+		if got != want {
+			t.Errorf("rebuilt %T = %#v, want %#v", want, got, want)
+		}
+	}
+}
 
 func TestValue(t *testing.T) {
 	var val = "Hello World"
