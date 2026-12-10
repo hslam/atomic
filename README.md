@@ -4,9 +4,9 @@
 [![codecov](https://codecov.io/gh/hslam/atomic/branch/master/graph/badge.svg)](https://codecov.io/gh/hslam/atomic)
 [![LICENSE](https://img.shields.io/github/license/hslam/atomic.svg?style=flat-square)](https://github.com/hslam/atomic/blob/master/LICENSE)
 
-Package atomic provides low-level atomic memory primitives useful for implementing synchronization algorithms.
+Package atomic provides low-level atomic memory primitives useful for implementing synchronization algorithms. Each type offers `Load`, `Store`, `Swap` and `CompareAndSwap`, and most also offer `Add`.
 
-## Feature
+## Types
 * Int8
 * Int16
 * Int32
@@ -30,18 +30,16 @@ Package atomic provides low-level atomic memory primitives useful for implementi
 ## Get started
 
 ### Install
-```
+```sh
 go get github.com/hslam/atomic
 ```
 ### Import
-```
+```go
 import "github.com/hslam/atomic"
 ```
 ### Usage
 
 Create each instance of an atomic type with its `New` function (for example `atomic.NewInt64(0)`) and share the returned pointer. Do not copy a value after creating it.
-
-Use `atomic.NewTime(t)` to store any `time.Time` exactly as supplied. Use `atomic.NewOffsetTime(start)` for allocation-free updates when your times fall between `start` and about 292 years after it. Values outside that range are clamped to the nearest endpoint.
 
 #### Example
 ```go
@@ -62,13 +60,13 @@ func main() {
 }
 ```
 
-### Output
+#### Output
 ```
 Hello World
 ```
 
-### License
+## License
 This package is licensed under a MIT license (Copyright (c) 2020 Meng Huang)
 
-### Author
+## Author
 atomic was written by Meng Huang.
